@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tableau de bord — Job Tracker</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark">JT</span>
+      <span class="brand-name">Job Tracker</span>
+    </div>
+    <div class="topbar-actions">
+      <span class="topbar-user">Salut, <%= userName %></span>
+      <form method="POST" action="/logout">
+        <button type="submit" class="btn btn-ghost btn-sm">Se déconnecter</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-value"><%= stats.total %></span>
+        <span class="stat-label">Candidatures</span>
+      </div>
+      <div class="stat-card stat-card-warn">
+        <span class="stat-value"><%= stats.aRelancer %></span>
+        <span class="stat-label">À relancer</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value"><%= stats.tauxReponse %>%</span>
+        <span class="stat-label">Taux de réponse</span>
+      </div>
+      <div class="stat-card stat-card-success">
+        <span class="stat-value"><%= stats.counts.reponse_positive %></span>
+        <span class="stat-label">Réponses positives</span>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <div class="toolbar-left">
+        <button class="btn btn-primary" id="btn-add">+ Nouvelle candidature</button>
+        <div class="relance-setting">
+          <label for="relance-delay">Relancer après</label>
+          <input type="number" id="relance-delay" value="<%= relanceDelay %>" min="1" max="90">
+          <span>jours</span>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <a href="/export/csv" class="btn btn-secondary btn-sm">Exporter CSV</a>
+        <a href="/export/pdf" class="btn btn-secondary btn-sm">Exporter PDF</a>
+      </div>
+    </section>
+
+    <section class="table-section">
+      <% if (apps.length === 0) { %>
+        <div class="empty-state">
+          <p>Aucune candidature pour l'instant.</p>
+          <p class="empty-sub">Ajoute ta première candidature pour commencer le suivi.</p>
+        </div>
+      <% } else { %>
+        <table class="apps-table">
+          <thead>
+            <tr>
+              <th>Entreprise</th>
+              <th>Poste</th>
+              <th>Date d'envoi</th>
+              <th>Statut</th>
+              <th>Relance</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="apps-tbody">
+            <% apps.forEach(app => { %>
+              <tr data-id="<%= app.id %>"
+                  data-company="<%= app.company %>"
+                  data-position="<%= app.position %>"
+                  data-contact_name="<%= app.contact_name || '' %>"
+                  data-contact_email="<%= app.contact_email || '' %>"
+                  data-sent_date="<%= app.sent_date %>"
+                  data-status="<%= app.status %>"
+                  data-notes="<%= app.notes || '' %>">
+                <td class="cell-company"><%= app.company %></td>
+                <td><%= app.position %></td>
+                <td><%= app.sent_date %></td>
+                <td>
+                  <span class="badge badge-<%= app.status %>">
+                    <%
+                      const labels = {
+                        envoye: 'Envoyé',
+                        relance: 'Relancé',
+                        reponse_positive: 'Réponse +',
+                        reponse_negative: 'Réponse -',
+                        sans_reponse: 'Sans réponse'
+                      };
+                    %>
+                    <%= labels[app.status] %>
+                  </span>
+                </td>
+                <td>
+                  <% if (app.relance.relanceDue) { %>
+                    <span class="badge badge-alert">À relancer (<%= app.relance.joursEcoules %>j)</span>
+                  <% } else if (app.relance.joursEcoules !== null) { %>
+                    <span class="muted"><%= app.relance.joursEcoules %>j</span>
+                  <% } else { %>
+                    <span class="muted">—</span>
+                  <% } %>
+                </td>
+                <td class="cell-actions">
+                  <% if (app.relance.relanceDue) { %>
+                    <button class="btn btn-xs btn-relance" data-action="relancer" data-id="<%= app.id %>">Relancer</button>
+                  <% } %>
+                  <button class="btn btn-xs btn-ghost" data-action="edit" data-id="<%= app.id %>">Modifier</button>
+                  <button class="btn btn-xs btn-ghost btn-danger" data-action="delete" data-id="<%= app.id %>">Supprimer</button>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </section>
+  </main>
+
+  <!-- Modale ajout / édition -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-title">Nouvelle candidature</h2>
+        <button class="modal-close" id="modal-close">&times;</button>
+      </div>
+      <form id="app-form" class="modal-form">
+        <input type="hidden" id="app-id" name="id">
+
+        <label for="company">Entreprise *</label>
+        <input type="text" id="company" name="company" required>
+
+        <label for="position">Poste *</label>
+        <input type="text" id="position" name="position" required>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label for="contact_name">Contact</label>
+            <input type="text" id="contact_name" name="contact_name">
+          </div>
+          <div class="form-col">
+            <label for="contact_email">Email contact</label>
+            <input type="email" id="contact_email" name="contact_email">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label for="sent_date">Date d'envoi *</label>
+            <input type="date" id="sent_date" name="sent_date" required>
+          </div>
+          <div class="form-col">
+            <label for="status">Statut *</label>
+            <select id="status" name="status" required>
+              <option value="envoye">Envoyé</option>
+              <option value="relance">Relancé</option>
+              <option value="reponse_positive">Réponse positive</option>
+              <option value="reponse_negative">Réponse négative</option>
+              <option value="sans_reponse">Sans réponse</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="notes">Notes</label>
+        <textarea id="notes" name="notes" rows="3"></textarea>
+
+        <div class="modal-error" id="modal-error"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="modal-cancel">Annuler</button>
+          <button type="submit" class="btn btn-primary" id="modal-submit">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>
